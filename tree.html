@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ray Light DC Repower — Verification Tree</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --panel:#fff; --ink:#1c1c1a; --ink2:#5f5e5a; --ink3:#8a8984;
+    --line:#e3e2dd; --line2:#cfcec8;
+    --ok:#2f7d57; --okbg:#e4f2ea; --part:#b07215; --partbg:#fbf0dc;
+    --ncr:#b03a35; --ncrbg:#fbeae9; --none:#b4b2a9; --nonebg:#efeeea;
+    --accent:#1f5f9e; --accentbg:#e8f1fa;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171a; --panel:#1f1f22; --ink:#ececea; --ink2:#a9a8a3; --ink3:#7d7c78;
+      --line:#2e2e32; --line2:#3d3d42;
+      --ok:#5cc08c; --okbg:#17322428; --part:#e0a444; --partbg:#3a2c1028;
+      --ncr:#e8706a; --ncrbg:#3a191828; --none:#6a6965; --nonebg:#26262a;
+      --accent:#6aa9e0; --accentbg:#16283a28;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  h1,h2,h3{font-weight:500;margin:0}
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 18px 60px}
+
+  header{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:16px}
+  .eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+  h1{font-size:21px;margin:4px 0 2px}
+  .sub{color:var(--ink2);font-size:13px}
+  .mockbadge{display:inline-block;background:var(--partbg);color:var(--part);
+    border:1px solid var(--part);border-radius:4px;font-size:11px;padding:1px 7px;
+    margin-left:8px;vertical-align:2px;letter-spacing:.04em;text-transform:uppercase}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin:16px 0}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+  .stat .k{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
+  .stat .v{font-size:21px;font-weight:500;margin-top:3px;font-variant-numeric:tabular-nums}
+  .stat .n{font-size:11px;color:var(--ink3);margin-top:1px}
+
+  .bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:12px}
+  .seg{display:flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden}
+  .seg button{background:var(--panel);border:0;border-right:1px solid var(--line2);
+    padding:7px 13px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed=true]{background:var(--accentbg);color:var(--accent);font-weight:500}
+  .btn{background:var(--panel);border:1px solid var(--line2);border-radius:7px;
+    padding:7px 13px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+  .btn:hover{border-color:var(--ink3)}
+  input[type=search]{background:var(--panel);border:1px solid var(--line2);border-radius:7px;
+    padding:7px 11px;font:inherit;font-size:13px;color:var(--ink);min-width:230px}
+  .hint{font-size:12px;color:var(--ink3)}
+
+  .cols{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}
+  @media (max-width:900px){.cols{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px}
+  .card>h3{font-size:13px;padding:11px 14px;border-bottom:1px solid var(--line);color:var(--ink2)}
+  .treebox{max-height:620px;overflow:auto;padding:5px 0}
+
+  .node{display:flex;align-items:center;gap:7px;padding:3px 12px;cursor:pointer;
+    border-left:2px solid transparent}
+  .node:hover{background:var(--nonebg)}
+  .node.sel{background:var(--accentbg);border-left-color:var(--accent)}
+  .tw{width:15px;flex:0 0 15px;text-align:center;color:var(--ink3);font-size:10px;
+    user-select:none;transition:transform .12s}
+  .tw.open{transform:rotate(90deg)}
+  .tw.leaf{visibility:hidden}
+  .tag{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .ty{font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;
+    flex:0 0 auto;min-width:68px}
+  .grow{flex:1 1 auto;min-width:10px}
+  .pbar{flex:0 0 76px;height:5px;border-radius:3px;background:var(--nonebg);overflow:hidden}
+  .pbar i{display:block;height:100%;border-radius:3px}
+  .pct{flex:0 0 38px;text-align:right;font-size:11px;color:var(--ink2);
+    font-variant-numeric:tabular-nums}
+  .dot{flex:0 0 7px;width:7px;height:7px;border-radius:50%}
+  .flag{flex:0 0 auto;font-size:10px;color:var(--ncr);background:var(--ncrbg);
+    border:1px solid var(--ncr);border-radius:3px;padding:0 4px}
+
+  .detail{padding:14px}
+  .dtag{font-family:var(--mono);font-size:15px;margin-bottom:2px}
+  .dpath{font-size:11px;color:var(--ink3);font-family:var(--mono);
+    word-break:break-all;margin-bottom:12px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:12.5px;margin-bottom:14px}
+  .kv dt{color:var(--ink3)}
+  .kv dd{margin:0;font-variant-numeric:tabular-nums}
+
+  .checks{border-top:1px solid var(--line);padding-top:12px}
+  .checks h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--ink3);margin:0 0 9px;font-weight:500}
+  .chk{display:flex;align-items:flex-start;gap:9px;padding:6px 0;
+    border-bottom:1px solid var(--line)}
+  .chk:last-child{border-bottom:0}
+  .chk input{margin:2px 0 0;width:16px;height:16px;accent-color:var(--ok);flex:0 0 16px}
+  .chk label{flex:1 1 auto;cursor:pointer}
+  .chk .cl{display:block;font-size:13px}
+  .chk .cd{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px}
+  .chk.ro input{pointer-events:none;opacity:.75}
+  .vstamp{font-size:10px;color:var(--ok);background:var(--okbg);border:1px solid var(--ok);
+    border-radius:3px;padding:0 5px;white-space:nowrap;flex:0 0 auto;margin-top:2px}
+  .vstamp.no{color:var(--ink3);background:var(--nonebg);border-color:var(--line2)}
+
+  .empty{padding:28px 14px;color:var(--ink3);font-size:13px;text-align:center}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2);
+    padding:9px 14px;border-top:1px solid var(--line)}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .sw{width:9px;height:9px;border-radius:50%}
+  footer{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--ink3)}
+  footer b{color:var(--ink2);font-weight:500}
+  code{font-family:var(--mono);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Construction verification · prototype</div>
+  <h1>Ray Light DC Repower — verification tree<span class="mockbadge">mock data</span></h1>
+  <div class="sub">2230 Wood Rd, Tiny, ON · 18.698&nbsp;MW<sub>DC</sub> / 10.0&nbsp;MW<sub>AC</sub> ·
+    JA&nbsp;Solar JAM66D45 625&nbsp;W bifacial · 13 × SMA SC&nbsp;800CP-CA</div>
+</header>
+
+<div class="stats" id="stats"></div>
+
+<div class="bar">
+  <div class="seg" role="group" aria-label="Hierarchy">
+    <button id="vElec" aria-pressed="true">Electrical</button>
+    <button id="vPhys" aria-pressed="false">Physical</button>
+  </div>
+  <div class="seg" role="group" aria-label="Audience">
+    <button id="rField" aria-pressed="true">Field (editable)</button>
+    <button id="rClient" aria-pressed="false">Client (read-only)</button>
+  </div>
+  <button class="btn" id="expand">Expand one level</button>
+  <button class="btn" id="collapse">Collapse all</button>
+  <input type="search" id="find" placeholder="Jump to tag — e.g. R1.C3 or MV-03">
+  <span class="hint" id="findhint"></span>
+</div>
+
+<div class="cols">
+  <div class="card">
+    <h3 id="treeTitle">Electrical hierarchy — plant → block → inverter → recombiner → combiner → string → module</h3>
+    <div class="treebox" id="tree"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--ok)"></i>Verified</span>
+      <span><i class="sw" style="background:var(--part)"></i>In progress</span>
+      <span><i class="sw" style="background:var(--none)"></i>Not started</span>
+      <span><i class="sw" style="background:var(--ncr)"></i>Open NCR</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Selected item</h3>
+    <div id="detail"><div class="empty">Pick any node in the tree.</div></div>
+  </div>
+</div>
+
+<footer>
+  <p><b>Confirmed from PV-101 (issue 1, 2026-08-20):</b> 29,916 new modules;
+  1,332 existing array tables (672 × 18-module Rack A, 660 × 27-module Rack B);
+  13 inverters (12 × 769&nbsp;kW, 1 × 772&nbsp;kW); 7 MV stations; COSMA racking at 28°, 9&nbsp;m pitch.</p>
+  <p><b>Derived, not read off a schedule:</b> 1,662 strings (29,916 ÷ 18 modules per string)
+  and 143 combiners (at 12 new strings per existing 24-string box, per PV-201 notes).
+  Combiner counts per recombiner vary on the drawings — confirm against the combiner
+  schedules on PV-201-1 … PV-201-7 before this becomes a register.
+  Per-block table split is paired from the PV-101 mechanical quantity table; the
+  block order in that table needs checking against the site plan.</p>
+  <p><b>Checkbox placement is a proposal, not the IFC.</b> Torque values, clamping zones
+  and test limits must come off the JAM66D45 installation manual, the COSMA clamp/rail
+  IOM and the project ITP — not from this page.</p>
+</footer>
+</div>
+
+<script>
+/* ---------- project model, built from PV-101 quantities ---------- */
+const BLOCKS = [
+  {id:'MV-01', rackA:112, rackB:96,  inv:2},
+  {id:'MV-02', rackA:47,  rackB:54,  inv:1},
+  {id:'MV-03', rackA:100, rackB:104, inv:2},
+  {id:'MV-04', rackA:100, rackB:104, inv:2},
+  {id:'MV-05', rackA:88,  rackB:112, inv:2},
+  {id:'MV-06', rackA:109, rackB:98,  inv:2},
+  {id:'MV-07', rackA:116, rackB:92,  inv:2}
+];
+const MOD_PER_STRING = 18, STR_PER_CB = 12;
+
+const MOD_CHECKS = [
+  ['Torque mark','Paint stripe on every clamp bolt, applied after final torque'],
+  ['Connectors seated','Both MC4 ends clicked home and pull-tested'],
+  ['Glass & frame','No cracks, chips, bends or corner-key gaps'],
+  ['Serial recorded','Module serial captured against this position']
+];
+const STR_CHECKS = [
+  ['Polarity','+ to red / − to black confirmed at the combiner'],
+  ['V₍oc₎ within 3 %','Measured against temperature-corrected expected open-circuit voltage'],
+  ['R₍iso₎ ≥ 1 MΩ','Insulation resistance at 500 V test voltage'],
+  ['Wiring & labels','Drip loop, slack for thermal movement, string tag legible']
+];
+const CB_CHECKS = [
+  ['30 A fuses, alternate holders','New terminations in every other existing holder, holders between left empty'],
+  ['Lug torque','Landed and torqued to the combiner nameplate value, marked'],
+  ['Labelling','Combiner and string IDs match the drawing']
+];
+
+/* build index ranges */
+let mods=0, strs=0, cbs=0, tbls=0;
+const blocks = BLOCKS.map(b=>{
+  const nMod = b.rackA*18 + b.rackB*27;
+  const nStr = Math.round(nMod/MOD_PER_STRING);
+  const o = {...b, m0:mods, nMod, s0:strs, nStr, invs:[], tables:[], t0:tbls};
+  /* electrical: inverter → recombiner → combiners → strings */
+  const perInv = Math.round(nStr/b.inv);
+  let sCur = strs;
+  for(let i=0;i<b.inv;i++){
+    const u = `${b.id.slice(-1)}U${i+1}`;
+    const myStr = (i===b.inv-1) ? nStr-perInv*(b.inv-1) : perInv;
+    const nCb = Math.ceil(myStr/STR_PER_CB);
+    const inv = {id:u, rc:`R${i+1}`, s0:sCur, nStr:myStr, cbs:[], c0:cbs};
+    let left = myStr;
+    for(let c=0;c<nCb;c++){
+      const take = Math.min(STR_PER_CB,left);
+      inv.cbs.push({id:`R${i+1}.C${c+1}`, gi:cbs++, s0:sCur, nStr:take});
+      sCur += take; left -= take;
+    }
+    o.invs.push(inv);
+  }
+  /* physical: tables, Rack A (18) then Rack B (27) */
+  let mCur = mods;
+  for(let t=0;t<b.rackA;t++){ o.tables.push({id:`A${t+1}`, gi:tbls++, m0:mCur, n:18}); mCur+=18; }
+  for(let t=0;t<b.rackB;t++){ o.tables.push({id:`B${t+1}`, gi:tbls++, m0:mCur, n:27}); mCur+=27; }
+  mods += nMod; strs += nStr;
+  return o;
+});
+
+const mState = new Uint8Array(mods);   // bits 0..3 → MOD_CHECKS
+const sState = new Uint8Array(strs);   // bits 0..3 → STR_CHECKS
+const cState = new Uint8Array(cbs);    // bits 0..2 → CB_CHECKS
+const FULLM = 0b1111, FULLS = 0b1111, FULLC = 0b111;
+
+/* ---------- seed plausible progress (crews work front to back) ---------- */
+const PROG = {'MV-01':1, 'MV-02':1, 'MV-03':0.72, 'MV-04':0.41, 'MV-05':0.06, 'MV-06':0, 'MV-07':0};
+const NCRS = new Map();
+blocks.forEach(b=>{
+  const f = PROG[b.id] ?? 0;
+  const doneMod = Math.floor(b.nMod*f);
+  for(let m=b.m0;m<b.m0+doneMod;m++) mState[m]=FULLM;
+  const doneStr = Math.floor(b.nStr*f);
+  for(let s=b.s0;s<b.s0+doneStr;s++) sState[s]=FULLS;
+  b.invs.forEach(inv=>inv.cbs.forEach(cb=>{
+    if(cb.s0+cb.nStr <= b.s0+doneStr) cState[cb.gi]=FULLC;
+  }));
+});
+/* a few real-looking open items */
+[[0,  7, 0,'NCR-014','Clamp torque 16.2 N·m, below 20 N·m spec — retorque and remark'],
+ [0,412, 2,'NCR-015','Hairline crack, lower-left cell, ~40 mm'],
+ [2,118, 0,'NCR-021','No paint stripe on either clamp bolt'],
+ [2,905, 1,'NCR-022','South connector not fully seated — failed pull test']
+].forEach(([bi,off,bit,id,txt])=>{
+  const m = blocks[bi].m0+off;
+  mState[m] &= ~(1<<bit);
+  NCRS.set('M'+m,{id,txt,check:MOD_CHECKS[bit][0]});
+});
+[[2, 44, 1,'NCR-019','String V₍oc₎ 7.4 % below expected — one module suspected reverse-wired']
+].forEach(([bi,off,bit,id,txt])=>{
+  const s = blocks[bi].s0+off;
+  sState[s] &= ~(1<<bit);
+  NCRS.set('S'+s,{id,txt,check:STR_CHECKS[bit][0]});
+});
+
+/* ---------- roll-up ---------- */
+const pc=n=>{let c=0;while(n){c+=n&1;n>>=1}return c};
+function rangeStats(m0,nM,s0,nS,c0,nC){
+  let done=0,tot=0,ncr=0;
+  for(let i=m0;i<m0+nM;i++){ done+=pc(mState[i]); tot+=4; if(NCRS.has('M'+i))ncr++; }
+  for(let i=s0;i<s0+nS;i++){ done+=pc(sState[i]); tot+=4; if(NCRS.has('S'+i))ncr++; }
+  for(let i=c0;i<c0+nC;i++){ done+=pc(cState[i]); tot+=3; }
+  return {done,tot,ncr,f:tot?done/tot:0};
+}
+function nodeStats(n){
+  if(n.t==='module'){const v=mState[n.gi];return{done:pc(v),tot:4,ncr:NCRS.has('M'+n.gi)?1:0,f:pc(v)/4}}
+  if(n.t==='string'){
+    const st=rangeStats(n.m0,MOD_PER_STRING,n.gi,1,0,0);
+    return st;
+  }
+  if(n.t==='table'){return rangeStats(n.m0,n.n,0,0,0,0)}
+  if(n.t==='combiner'){return rangeStats(n.m0,n.nStr*MOD_PER_STRING,n.s0,n.nStr,n.gi,1)}
+  if(n.t==='recombiner'||n.t==='inverter'){
+    return rangeStats(n.m0,n.nStr*MOD_PER_STRING,n.s0,n.nStr,n.c0,n.nCb)}
+  if(n.t==='block'){
+    const b=n.b; let nCb=0,c0=Infinity;
+    b.invs.forEach(i=>i.cbs.forEach(c=>{nCb++;c0=Math.min(c0,c.gi)}));
+    return rangeStats(b.m0,b.nMod,b.s0,b.nStr,c0,nCb)}
+  return rangeStats(0,mods,0,strs,0,cbs);
+}
+const color=st=> st.ncr?'var(--ncr)' : st.f>=1?'var(--ok)' : st.f>0?'var(--part)':'var(--none)';
+/* never round an incomplete item up to 100 % */
+const pctTxt=st=> st.done>=st.tot ? 100 : Math.min(99,Math.floor(st.f*100));
+
+/* ---------- tree nodes ---------- */
+function rootNode(){
+  return {t:'plant', id:'RAY LIGHT', label:'Ray Light DC Repower', kids:()=>
+    blocks.map(b=>({t:'block', id:b.id, b, kids:()=> view==='elec'
+      ? b.invs.map(inv=>({t:'inverter', id:`INVERTER-${inv.id}`, b, inv,
+          s0:inv.s0, nStr:inv.nStr, m0:b.m0+(inv.s0-b.s0)*MOD_PER_STRING,
+          c0:inv.c0, nCb:inv.cbs.length,
+          kids:()=>[{t:'recombiner', id:`RECOMBINER-${inv.id}`, b, inv,
+            s0:inv.s0, nStr:inv.nStr, m0:b.m0+(inv.s0-b.s0)*MOD_PER_STRING,
+            c0:inv.c0, nCb:inv.cbs.length,
+            kids:()=> inv.cbs.map(cb=>({t:'combiner', id:cb.id, b, inv, cb,
+              gi:cb.gi, s0:cb.s0, nStr:cb.nStr,
+              m0:b.m0+(cb.s0-b.s0)*MOD_PER_STRING,
+              kids:()=> Array.from({length:cb.nStr},(_,k)=>{
+                const gi=cb.s0+k;
+                return {t:'string', id:`${cb.id}.S${k+1}`, b, inv, cb, gi,
+                  m0:b.m0+(gi-b.s0)*MOD_PER_STRING,
+                  kids:()=> Array.from({length:MOD_PER_STRING},(_,j)=>({
+                    t:'module', id:`${cb.id}.S${k+1}.M${String(j+1).padStart(2,'0')}`,
+                    b, inv, cb, gi:b.m0+(gi-b.s0)*MOD_PER_STRING+j, kids:null}))}
+              })}))}]}))
+      : b.tables.map(tb=>({t:'table', id:`${b.id}-${tb.id}`, b, tb, m0:tb.m0, n:tb.n,
+          kids:()=> Array.from({length:tb.n},(_,j)=>({
+            t:'module', id:`${b.id}-${tb.id}.M${String(j+1).padStart(2,'0')}`,
+            b, tb, gi:tb.m0+j, kids:null}))}))
+    }))};
+}
+
+const TY={plant:'Plant',block:'Block',inverter:'Inverter',recombiner:'Recombiner',
+  combiner:'Combiner',string:'String',table:'Table',module:'Module'};
+
+let view='elec', role='field', open=new Set(['RAY LIGHT']), sel=null, root=rootNode();
+const $tree=document.getElementById('tree'), $detail=document.getElementById('detail');
+
+function drawTree(){
+  $tree.innerHTML='';
+  const walk=(n,d)=>{
+    const st=nodeStats(n), row=document.createElement('div');
+    row.className='node'+(sel&&sel.id===n.id?' sel':'');
+    row.style.paddingLeft=(10+d*15)+'px';
+    const isOpen=open.has(n.id);
+    row.innerHTML=
+      `<span class="tw${n.kids?(isOpen?' open':''):' leaf'}">▶</span>`+
+      `<span class="dot" style="background:${color(st)}"></span>`+
+      `<span class="ty">${TY[n.t]}</span>`+
+      `<span class="tag">${n.id}</span>`+
+      (st.ncr?`<span class="flag">${st.ncr} NCR</span>`:'')+
+      `<span class="grow"></span>`+
+      `<span class="pbar"><i style="width:${(st.f*100).toFixed(1)}%;background:${color(st)}"></i></span>`+
+      `<span class="pct">${pctTxt(st)}%</span>`;
+    row.onclick=e=>{
+      e.stopPropagation();
+      if(n.kids){ isOpen?open.delete(n.id):open.add(n.id); }
+      sel=n; drawTree(); drawDetail();
+    };
+    $tree.appendChild(row);
+    if(n.kids&&isOpen) n.kids().forEach(k=>walk(k,d+1));
+  };
+  walk(root,0);
+  drawStats();
+}
+
+function drawStats(){
+  const st=nodeStats(root);
+  const open_=[...NCRS.keys()].length;
+  document.getElementById('stats').innerHTML=[
+    ['Verification points', st.tot.toLocaleString(), '4/module · 4/string · 3/combiner'],
+    ['Signed off', st.done.toLocaleString(), pctTxt(st)+'% of plant'],
+    ['Modules', mods.toLocaleString(), '29,916 per PV-101'],
+    ['Strings', strs.toLocaleString(), '18 modules each'],
+    ['Combiners', cbs.toLocaleString(), '12 new strings each'],
+    ['Open NCRs', String(open_), 'blocking turnover']
+  ].map(([k,v,n])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+}
+
+function checkBlock(title,defs,getBit,setBit){
+  const ro = role==='client';
+  return `<div class="checks"><h4>${title}</h4>`+defs.map((d,i)=>{
+    const on=getBit(i);
+    return `<div class="chk${ro?' ro':''}">
+      <input type="checkbox" ${on?'checked':''} data-bit="${i}" ${ro?'disabled':''}>
+      <label><span class="cl">${d[0]}</span><span class="cd">${d[1]}</span></label>
+      <span class="vstamp${on?'':' no'}">${on?'verified':'open'}</span></div>`;
+  }).join('')+`</div>`;
+}
+
+function drawDetail(){
+  if(!sel){$detail.innerHTML='<div class="empty">Pick any node in the tree.</div>';return}
+  const n=sel, st=nodeStats(n);
+  const path=[n.b?n.b.id:null, n.inv?`INVERTER-${n.inv.id}`:null, n.cb?n.cb.id:null]
+    .filter(Boolean).join(' / ');
+  let kv=`<dt>Type</dt><dd>${TY[n.t]}</dd>
+    <dt>Signed off</dt><dd>${st.done.toLocaleString()} / ${st.tot.toLocaleString()} (${pctTxt(st)}%)</dd>`;
+  if(n.t==='module'){
+    const ser='JAM66D45-'+String(1000000+n.gi).slice(1);
+    kv+=`<dt>Serial</dt><dd>${ser}</dd><dt>Rating</dt><dd>625 W bifacial</dd>`;
+  }
+  if(n.t==='string') kv+=`<dt>Modules</dt><dd>${MOD_PER_STRING} in series</dd>
+    <dt>Fuse</dt><dd>30 A</dd>`;
+  if(n.t==='combiner') kv+=`<dt>New strings</dt><dd>${n.nStr}</dd>
+    <dt>Modules</dt><dd>${(n.nStr*MOD_PER_STRING).toLocaleString()}</dd>`;
+  if(n.t==='table') kv+=`<dt>Modules</dt><dd>${n.n} (Rack ${n.tb.id[0]})</dd>`;
+  if(n.t==='inverter'||n.t==='recombiner') kv+=`<dt>Strings</dt><dd>${n.nStr}</dd>
+    <dt>Combiners</dt><dd>${n.nCb}</dd>
+    <dt>Unit</dt><dd>SMA SC 800CP-CA, derated 769 kW</dd>`;
+  if(n.t==='block') kv+=`<dt>Modules</dt><dd>${n.b.nMod.toLocaleString()}</dd>
+    <dt>Strings</dt><dd>${n.b.nStr}</dd>
+    <dt>Tables</dt><dd>${n.b.rackA} × 18 + ${n.b.rackB} × 27</dd>`;
+  if(st.ncr) kv+=`<dt>Open NCRs</dt><dd style="color:var(--ncr)">${st.ncr}</dd>`;
+
+  let body=`<div class="detail"><div class="dtag">${n.id}</div>
+    <div class="dpath">${path||'plant root'}</div><dl class="kv">${kv}</dl>`;
+
+  if(n.t==='module'){
+    body+=checkBlock('Module checks', MOD_CHECKS, i=>mState[n.gi]>>i&1);
+    const x=NCRS.get('M'+n.gi);
+    if(x) body+=`<div class="checks"><h4>Open item</h4><div style="font-size:12.5px">
+      <b>${x.id}</b> — ${x.check}<br><span style="color:var(--ink2)">${x.txt}</span></div></div>`;
+  } else if(n.t==='string'){
+    body+=checkBlock('String checks', STR_CHECKS, i=>sState[n.gi]>>i&1);
+    const x=NCRS.get('S'+n.gi);
+    if(x) body+=`<div class="checks"><h4>Open item</h4><div style="font-size:12.5px">
+      <b>${x.id}</b> — ${x.check}<br><span style="color:var(--ink2)">${x.txt}</span></div></div>`;
+    body+=`<div class="checks"><h4>Expected V₍oc₎</h4>
+      <div style="font-size:12.5px;color:var(--ink2)">
+      V<sub>oc,string</sub>(T) = 18 × V<sub>oc,STC</sub> × [1 + (β<sub>Voc</sub>/100) × (T<sub>cell</sub> − 25 °C)]<br>
+      Take V<sub>oc,STC</sub> and β<sub>Voc</sub> from the JAM66D45 datasheet — this page does not carry them.
+      </div></div>`;
+  } else if(n.t==='combiner'){
+    body+=checkBlock('Combiner checks', CB_CHECKS, i=>cState[n.gi]>>i&1);
+  } else {
+    body+=`<div class="checks"><h4>Roll-up only</h4>
+      <div style="font-size:12.5px;color:var(--ink2)">
+      Nothing is signed off at this level — the percentage is computed from every
+      module, string and combiner beneath it. Drill down to sign off.</div></div>`;
+  }
+  body+='</div>';
+  $detail.innerHTML=body;
+
+  $detail.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.onchange=()=>{
+      const bit=+cb.dataset.bit;
+      if(n.t==='module') mState[n.gi]^=1<<bit;
+      else if(n.t==='string') sState[n.gi]^=1<<bit;
+      else if(n.t==='combiner') cState[n.gi]^=1<<bit;
+      const key=(n.t==='module'?'M':'S')+n.gi;
+      if(NCRS.has(key)&&cb.checked) NCRS.delete(key);
+      drawTree(); drawDetail();
+    };
+  });
+}
+
+/* ---------- controls ---------- */
+function setView(v){
+  view=v; root=rootNode(); sel=null;
+  document.getElementById('vElec').ariaPressed=String(v==='elec');
+  document.getElementById('vPhys').ariaPressed=String(v==='phys');
+  document.getElementById('treeTitle').textContent = v==='elec'
+    ? 'Electrical hierarchy — plant → block → inverter → recombiner → combiner → string → module'
+    : 'Physical hierarchy — plant → block → table → module';
+  expandTo(v==='elec'?4:2); drawDetail();
+}
+function setRole(r){
+  role=r;
+  document.getElementById('rField').ariaPressed=String(r==='field');
+  document.getElementById('rClient').ariaPressed=String(r==='client');
+  drawDetail();
+}
+document.getElementById('vElec').onclick=()=>setView('elec');
+document.getElementById('vPhys').onclick=()=>setView('phys');
+document.getElementById('rField').onclick=()=>setRole('field');
+document.getElementById('rClient').onclick=()=>setRole('client');
+document.getElementById('collapse').onclick=()=>{open=new Set(['RAY LIGHT']);drawTree()};
+function expandTo(stop){
+  open=new Set(['RAY LIGHT']);
+  const walk=(n,d)=>{ if(!n.kids)return;
+    if(d<stop){ open.add(n.id); n.kids().forEach(k=>walk(k,d+1)); } };
+  walk(root,0); drawTree();
+}
+document.getElementById('expand').onclick=()=>expandTo(view==='elec'?4:2);
+const $find=document.getElementById('find'), $fh=document.getElementById('findhint');
+$find.oninput=()=>{
+  const q=$find.value.trim().toUpperCase();
+  if(q.length<2){$fh.textContent='';return}
+  let hit=null, seen=0;
+  const walk=(n,trail)=>{
+    if(hit)return;
+    if(n.id.toUpperCase().includes(q)){ seen++; if(!hit) hit=[...trail,n]; }
+    if(n.kids && trail.length<5) n.kids().forEach(k=>walk(k,[...trail,n]));
+  };
+  walk(root,[]);
+  if(hit){
+    hit.slice(0,-1).forEach(n=>open.add(n.id));
+    sel=hit[hit.length-1]; drawTree(); drawDetail();
+    $fh.textContent='found '+sel.id;
+    const el=[...$tree.querySelectorAll('.node.sel')][0];
+    if(el) el.scrollIntoView({block:'center'});
+  } else $fh.textContent='no match above combiner level';
+};
+
+setView('elec');
+</script>
+</body>
+</html>
